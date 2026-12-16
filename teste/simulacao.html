@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Simulação de tela Sankhya</title>
+<style>
+  body { font: 14px Arial, sans-serif; margin: 24px; }
+  sk-form-item { display: block; margin: 8px 0; width: 320px; }
+  sk-form-item label { display: block; font-size: 12px; color: #555; }
+  sk-form-item input { width: 100%; padding: 4px; }
+  sk-form-item input[type=checkbox] { width: auto; }
+  .combo { border: 1px solid #999; padding: 4px; display: flex; justify-content: space-between; }
+  sk-datagrid { display: block; margin-top: 24px; border: 1px solid #ccc; width: 620px; }
+  .ag-row { display: flex; }
+  .ag-header-cell, .ag-cell { flex: 1; padding: 6px; border-bottom: 1px solid #eee; }
+  .ag-header-cell { font-weight: bold; background: #f3f3f3; }
+  #log { margin-top: 16px; font-family: monospace; white-space: pre; color: #444; }
+</style>
+</head>
+<body>
+<p>Página falsa que imita a estrutura de uma tela HTML5 do Sankhya (AngularJS + sk-form-item + ag-grid),
+para testar o <code>inspetor.js</code> sem acesso a um Sankhya de verdade.</p>
+<button id="ligar">Ligar modo inspeção</button>
+
+<sk-dynaform id="form">
+  <sk-form-item data-campo="CODPARC"><label>Cód. Parceiro</label><input value="123"></sk-form-item>
+  <sk-form-item data-campo="TIPPESSOA"><label>Tipo de pessoa</label><input value="Física"></sk-form-item>
+  <sk-form-item data-campo="AD_CODCENCUS"><label>Centro de resultado</label><input value="10"></sk-form-item>
+  <sk-form-item data-campo="ATIVO"><label>Ativo</label><div class="combo"><span class="txt">Não</span><span class="seta">▾</span></div></sk-form-item>
+  <sk-form-item data-campo="CLIENTE"><label>Cliente</label><input type="checkbox" checked></sk-form-item>
+  <sk-form-item data-campo="VLRCALC"><label>Valor calculado</label><input value="0"></sk-form-item>
+</sk-dynaform>
+
+<sk-datagrid id="grade">
+  <div class="ag-row">
+    <div class="ag-header-cell" col-id="CODPARC"><span class="ag-header-cell-text">Código</span></div>
+    <div class="ag-header-cell" col-id="TIPPESSOA"><span class="ag-header-cell-text">Tipo</span></div>
+    <div class="ag-header-cell" col-id="CentroResultado.DESCRCENCUS"><span class="ag-header-cell-text">Descrição (Centro de Resultado)</span></div>
+    <div class="ag-header-cell" col-id="ATIVO"><span class="ag-header-cell-text">Ativo</span></div>
+  </div>
+  <div class="ag-row">
+    <div class="ag-cell" col-id="CODPARC">123</div>
+    <div class="ag-cell" col-id="TIPPESSOA">F</div>
+    <div class="ag-cell" col-id="CentroResultado.DESCRCENCUS">Comercial</div>
+    <div class="ag-cell" col-id="ATIVO">Sim</div>
+  </div>
+</sk-datagrid>
+<div id="log"></div>
+
+<script>
+  // Dataset falso com a mesma "forma" do dataset do Sankhya.
+  var META = {
+    CODPARC: { id: 'CODPARC', tableName: 'TGFPAR', description: 'Código', dataType: 'I' },
+    TIPPESSOA: { id: 'TIPPESSOA', tableName: 'TGFPAR', description: 'Tipo de pessoa', dataType: 'S',
+      options: [{ value: 'J', label: 'Jurídica' }, { value: 'F', label: 'Física' }] },
+    AD_CODCENCUS: { id: 'AD_CODCENCUS', tableName: 'TGFPAR', description: 'Centro de resultado', dataType: 'I', isUserField: true,
+      fk: { entity: 'CentroResultado', targetField: 'CODCENCUS', fmdPresentation: { tableName: 'TSICUS' } } },
+    ATIVO: { id: 'ATIVO', tableName: 'TGFPAR', description: 'Ativo', dataType: 'S',
+      options: [{ value: 'S', label: 'Sim' }, { value: 'N', label: 'Não' }] },
+    // Formato visto em campo de caixa de marcação real: só o rótulo, sem o código.
+    CLIENTE: { id: 'CLIENTE', tableName: 'TGFPAR', description: 'Cliente', dataType: 'S',
+      options: ['Não', 'Sim'] },
+    VLRCALC: { id: 'VLRCALC', tableName: 'TGFPAR', description: 'Valor calculado', dataType: 'F', calculated: true },
+    'CentroResultado.DESCRCENCUS': { id: 'DESCRCENCUS', tableName: 'TSICUS', description: 'Descrição (Centro de Resultado)',
+      dataType: 'S', codeFieldName: 'AD_CODCENCUS', relationEntityName: 'CentroResultado' }
+  };
+  var ds = {
+    getEntityName: function () { return 'Parceiro'; },
+    getEntityDescription: function () { return 'Parceiros'; },
+    getFieldMetadata: function (c) { return META[c]; }
+  };
+  // angular.element falso: escopo herdado do pai, como no AngularJS.
+  window.angular = {
+    element: function (el) {
+      return {
+        isolateScope: function () { return el.__iso || null; },
+        scope: function () { for (var n = el; n; n = n.parentElement) if (n.__scope) return n.__scope; return null; }
+      };
+    }
+  };
+  document.querySelectorAll('sk-form-item').forEach(function (fi) {
+    var c = fi.getAttribute('data-campo');
+    fi.__iso = { properties: { fieldName: c, description: META[c].description }, dataset: ds };
+  });
+  document.getElementById('grade').__scope = { dataset: ds };
+  // Clique que o Sankhya faria: precisa ser bloqueado no modo inspeção.
+  document.addEventListener('click', function (e) {
+    if (e.target.id !== 'ligar') document.getElementById('log').textContent += 'página recebeu clique em ' + e.target.tagName + '\n';
+  });
+</script>
+<script src="../inspetor.js"></script>
+<script>
+  document.getElementById('ligar').addEventListener('click', function (e) {
+    e.stopPropagation();
+    document.getElementById('log').textContent += 'acionar: ' + window.__inspetorSnk.acionar('alternar') + '\n';
+  });
+</script>
+</body>
+</html>
