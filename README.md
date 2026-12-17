@@ -1,6 +1,7 @@
 # Inspetor de Campos (Sankhya)
 
-Extensão para Chrome/Edge que mostra a **tabela e a coluna** de um campo das telas HTML5 do Sankhya OM.
+Extensão para Chrome/Edge que mostra a **tabela e a coluna** dos campos das telas HTML5 do Sankhya OM,
+gera o **SELECT da tela**, mostra o **raio-x** com o nome físico de todos os campos e **busca** campos na tela.
 Funciona em qualquer base Sankhya, sem configurar domínio.
 
 ## Como usar
@@ -11,22 +12,66 @@ Funciona em qualquer base Sankhya, sem configurar domínio.
 - **Clique direito → "Inspecionar campo (Sankhya)"**: liga o modo inspeção e, a partir da segunda vez na aba,
   já abre o painel do campo clicado. Na primeira vez, ou depois de recarregar a página, ele só liga a inspeção;
   é só clicar no campo.
-- **Desligar a inspeção**: botão **Desligar** na barra verde do topo da tela, botão **Desligar inspeção** no painel,
-  o ícone da extensão, Alt+Shift+I ou Esc (o primeiro Esc fecha o painel; o segundo desliga).
+- **Desligar**: botão **Desligar** na barra verde do topo, **Desligar inspeção** no painel, o ícone, Alt+Shift+I
+  ou Esc (o primeiro Esc fecha o painel; o segundo desliga).
   Enquanto a inspeção está ligada, os cliques não chegam ao Sankhya. Para voltar a usar a tela, desligue.
 
-O painel mostra a descrição, o tipo, a referência (FK), o campo de ligação, a instância, o resourceID e a lista de opções.
-Tem botões para copiar `TABELA.CAMPO` e um `CASE` pronto para SQL.
+### A barra de ferramentas
 
-**Valor no banco**: em campos de lista e caixas de marcação, a dica e o painel mostram o valor gravado
-(ex.: a tela mostra "Não" → `TGFPAR.ATIVO = 'N' (Não)`), e a opção atual fica destacada na lista.
-O painel ganha **Copiar valor** e **Copiar WHERE** (`TGFPAR.ATIVO = 'N'`).
-O valor vem do texto que a tela exibe, comparado com a lista de opções. Caixa marcada vale `S`; desmarcada, `N`.
+Com a inspeção ligada, a barra verde no topo da tela tem:
 
-A lista de opções mostra duas colunas: **Valor no banco** e **Opção**. Quando a tela traz só o rótulo
-(caixas de marcação costumam vir como `["Não", "Sim"]`), o código `S`/`N` é deduzido; passe o mouse sobre o código para ver.
-Se aparecer `?`, a tela não informou o código. Use **Copiar metadados** e veja o formato que o Sankhya mandou.
-Na grade, vale a linha onde você clicou.
+| | |
+|---|---|
+| **Buscar campo** | Procura por descrição, nome do campo ou `TABELA.COLUNA` (ex.: "cooperado", `AD_`, `TGFPAR.ATIVO`). Os campos encontrados ficam destacados; **Enter** vai para o próximo e rola a tela até ele. Campos escondidos (em outra aba, por exemplo) aparecem como "oculto". Clique na contagem para ver a lista. |
+| **Raio-x** | Coloca uma etiqueta com o nome físico sobre todos os campos e colunas. Verde = campo da tabela, azul = campo de ligação, cinza = calculado. Clique na etiqueta para copiar `TABELA.COLUNA`. |
+| **Gerar SELECT** | Monta um SELECT com os campos da tela: descrições e opções como comentário, campos de ligação viram `LEFT JOIN`, o WHERE do registro aberto vem comentado e os campos calculados ficam listados à parte. |
+| **Dicionário** | Desligado por padrão. Veja abaixo. |
+
+Exemplo de SELECT gerado:
+
+```sql
+-- Parceiro (Parceiros)
+SELECT
+  PAR.CODPARC,      -- Código
+  PAR.ATIVO,        -- Ativo [N=Não, S=Sim]
+  CUS.DESCRCENCUS   -- Descrição (Centro de Resultado)
+FROM TGFPAR PAR
+LEFT JOIN TSICUS CUS ON CUS.CODCENCUS = PAR.AD_CODCENCUS  -- CentroResultado
+-- WHERE PAR.CODPARC = 123   -- registro aberto (metadados da tela)
+-- Calculados na tela (não existem no banco): VLRCALC (Valor calculado)
+```
+
+Confira o SELECT antes de usar: ele é montado a partir do que a tela informa. Quando falta a coluna de uma
+ligação, a linha do JOIN vem marcada com "conferir".
+
+### O painel do campo
+
+Mostra descrição, tabela, coluna, tipo, referência (FK), campo de ligação, instância, resourceID e lista de opções.
+Botões para copiar `TABELA.CAMPO`, o valor, a condição (`TGFPAR.ATIVO = 'N'`), um `CASE` com as opções
+e o **WHERE do registro** aberto (`WHERE TGFPAR.CODPARC = 123`).
+
+- **Valor no banco**: em campos de lista e caixas de marcação, mostra o valor gravado (a tela mostra "Não" → `'N'`)
+  e destaca a opção na lista. Caixa marcada vale `S`; desmarcada, `N`. Na grade, vale a linha clicada.
+- **Opções**: duas colunas, **Valor no banco** e **Opção**. Quando a tela traz só o rótulo (`["Não", "Sim"]`),
+  o `S`/`N` é deduzido (passe o mouse sobre o código). Com o Dicionário ligado, as opções vêm do TDDOPC.
+- **WHERE do registro**: precisa da chave primária. A extensão procura nos metadados da tela; se não achar,
+  avisa e, com o Dicionário ligado, consulta o catálogo do banco.
+- **Copiar metadados**: copia a estrutura que o Sankhya mandou para o campo (sem dados do registro), útil para
+  investigar quando algo não aparece certo.
+
+### Dicionário (opcional)
+
+A caixa **Dicionário** na barra liga consultas ao banco pelo serviço `DbExplorerSP.executeQuery` do próprio Sankhya,
+com a sua sessão e as suas permissões. Com ela ligada:
+
+- descrição, tipo e indicação de calculado/adicional vêm do **TDDCAM**; as opções, do **TDDOPC**;
+- a tabela de uma instância vem do **TDDINS**, quando a tela não informa;
+- a chave primária, para o WHERE do registro, vem do catálogo (`USER_CONSTRAINTS` no Oracle,
+  `INFORMATION_SCHEMA` no SQL Server);
+- o painel ganha **Triggers e dependências**: triggers da tabela e objetos que dependem dela.
+
+As consultas são SELECT fixos no código, e os nomes de tabela e coluna são validados antes de entrar no SQL.
+Precisa de acesso ao DbExplorer. A chave **desliga sozinha** ao recarregar a página.
 
 ## Segurança: o que ela pode e o que não pode fazer
 
@@ -34,20 +79,20 @@ Na grade, vale a linha onde você clicou.
 |---|---|
 | **Permissões** | `activeTab`, `scripting`, `contextMenus`. **Nenhuma** permissão de site (`host_permissions`). |
 | **Quando roda** | Só quando você clica no ícone, usa o atalho ou o menu. Antes disso não há código da extensão na página. O Chrome libera apenas a aba atual, naquele momento. |
-| **Rede** | Nenhuma requisição: não há `fetch`, `XMLHttpRequest` nem chamada a serviço do Sankhya. Lê só o que a tela já carregou na memória (metadados do AngularJS). |
+| **Rede** | Por padrão, nenhuma requisição: lê só o que a tela já carregou na memória (metadados do AngularJS). Só com a caixa **Dicionário** ligada faz SELECT fixos no próprio servidor do Sankhya. Nada vai para outro servidor. |
 | **Gravação** | Não grava nada: nem no Sankhya, nem em `chrome.storage`. |
-| **Tela** | O painel é montado com `textContent`, nunca com `innerHTML`, e fica num Shadow DOM. |
+| **Tela** | Painéis montados com `textContent`, nunca com `innerHTML`, dentro de Shadow DOM. |
 
 Por não ter permissão de site, o Chrome **não** mostra o aviso "ler e alterar dados em todos os sites" na instalação.
 
-Para auditar, são três arquivos: `manifest.json`, `background.js` (cerca de 60 linhas) e `inspetor.js` (o resto).
-Uma conferência rápida:
+Para auditar, são três arquivos: `manifest.json`, `background.js` (cerca de 60 linhas) e `inspetor.js`.
+Todo acesso à rede está numa única função, `consultar`, no bloco "Dicionário de dados" do `inspetor.js`. Conferência rápida:
 
 ```powershell
-Select-String -Path .\*.js -Pattern 'fetch|XMLHttpRequest|innerHTML|sendBeacon|WebSocket|eval\('
+Select-String -Path .\*.js -Pattern 'fetch\(|XMLHttpRequest|innerHTML|sendBeacon|WebSocket|eval\('
 ```
 
-Os únicos resultados devem ser os comentários do topo do `inspetor.js`.
+Os únicos resultados devem ser o `fetch(` da função `consultar` e o comentário do topo do `inspetor.js` que cita `innerHTML`.
 
 ## Instalação
 
@@ -56,7 +101,7 @@ Os únicos resultados devem ser os comentários do topo do `inspetor.js`.
 3. Clique em **Carregar sem compactação** e escolha a pasta que tem o `manifest.json`.
 4. Fixe o ícone pelo quebra-cabeça da barra. Para mudar o atalho, use `chrome://extensions/shortcuts`.
 
-Não precisa recarregar o Sankhya: a extensão só entra na página quando você aciona.
+Para atualizar: copie os arquivos novos para a mesma pasta, clique em ↻ no card da extensão e dê F5 no Sankhya.
 
 ## Como funciona
 
@@ -67,19 +112,22 @@ Não precisa recarregar o Sankhya: a extensão só entra na página quando você
 2. Pelos escopos do AngularJS (`angular.element(el).scope()`), acha o dataset da tela (o objeto com `getEntityName()`).
 3. `dataset.getFieldMetadata(campo)` devolve `tableName`, `id`, `description`, tipo, FK e opções.
 
+Raio-x, busca e SELECT percorrem todos os `<sk-form-item>` e cabeçalhos de grade da tela (em todos os frames da aba)
+e aplicam o mesmo processo a cada um.
+
 ## Limitações
 
 - Usa estruturas internas do Sankhya (`sk-form-item`, `getFieldMetadata`), que não são documentadas.
   Uma atualização do Sankhya pode mudar isso.
-- Quando a tela não expõe os metadados, o painel mostra o nome do campo e a instância, mas não confirma a tabela
-  (esta versão não consulta o dicionário TDDCAM/TDDINS de propósito). Use **Copiar diagnóstico** para investigar.
-- Não funciona em telas Flex/SWF.
-- Frames de outra origem dentro da aba não são inspecionados.
+- A chave primária pelos metadados da tela depende de nomes que variam entre versões; sem ela, o WHERE do registro
+  só sai com o Dicionário ligado.
+- Campos de abas que a tela ainda não montou não aparecem na busca nem no SELECT.
+- Não funciona em telas Flex/SWF. Frames de outra origem dentro da aba não são inspecionados.
 
 ## Teste sem Sankhya
 
-`teste/simulacao.html` imita a estrutura de uma tela (AngularJS falso, `sk-form-item`, ag-grid).
-Sirva a pasta e abra a página:
+A pasta `teste/` fica fora do repositório (`.gitignore`). Nela, `simulacao.html` imita uma tela
+(AngularJS falso, `sk-form-item`, ag-grid e um servidor falso do DbExplorer). Sirva a pasta e abra a página:
 
 ```powershell
 python -m http.server 8765 --bind 127.0.0.1
